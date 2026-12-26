@@ -92,7 +92,7 @@ export default function JumpReturn({
         <button
           type='button'
           onClick={move}
-          className='flex h-12 min-w-0 cursor-pointer items-center rounded-full ps-5 pe-2 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-base-content'
+          className='flex h-12 min-w-0 cursor-pointer items-center rounded-full ps-5 pe-3 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-base-content'
         >
           <span className='max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre'>
             {chapter ? `${label} · ` : label}
