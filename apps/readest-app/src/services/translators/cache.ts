@@ -207,6 +207,9 @@ export const storeInCache = async (
   memoryCache[key] = translation;
   memoryTimestamps[key] = timestamp;
 
+  // Readest Lite has no IndexedDB: nothing failed, memory is all there is.
+  if (!window.indexedDB) return;
+
   let db: IDBDatabase | undefined;
   try {
     db = await openDatabase();
