@@ -92,7 +92,7 @@ export default function JumpReturn({
         <button
           type='button'
           onClick={move}
-          className='flex h-12 min-w-0 cursor-pointer items-center rounded-full ps-5 pe-3 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-base-content'
+          className='flex h-12 min-w-0 cursor-pointer items-center rounded-full ps-5 pe-2 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-base-content'
         >
           <span className='max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre'>
             {chapter ? `${label} · ` : label}
@@ -108,7 +108,7 @@ export default function JumpReturn({
           type='button'
           aria-label={_('Close')}
           onClick={hide}
-          className='btn btn-ghost btn-circle touch-target h-8 min-h-8 w-8 shrink-0 p-0'
+          className='btn btn-ghost btn-circle touch-target hover:bg-base-300 ms-1.5 h-8 min-h-8 w-8 shrink-0 p-0'
         >
           <MdClose size={18} />
         </button>

@@ -22,6 +22,7 @@ vi.mock('@/store/readerStore', () => ({
 
 afterEach(() => {
   cleanup();
+  delete document.documentElement.dataset['theme'];
   h.labels = {};
 });
 
@@ -134,6 +135,26 @@ describe('JumpReturn under the pointer', () => {
     );
     expect(circle.top).toBeGreaterThan(bar.top);
     expect(circle.right).toBeLessThan(bar.right);
+  });
+
+  it('lifts the circle off the bar in a dark theme', async () => {
+    document.documentElement.dataset['theme'] = 'default-dark';
+    const close = await hover(/^Close$/);
+    const lightness = (element: Element) => {
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.fillStyle = getComputedStyle(element).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[0]!;
+    };
+    expect(lightness(close)).toBeGreaterThan(lightness(close.parentElement!) + 10);
+  });
+
+  // Close is tapped over a wider area than it is drawn.
+  it.each(['ltr', 'rtl'] as const)('leaves the whole label to Go Back (%s)', (dir) => {
+    const { back } = renderAt(dir, LONG);
+    const x = dir === 'ltr' ? back.right - 1 : back.left + 1;
+    const hit = document.elementFromPoint(x, back.top + back.height / 2)!;
+    expect(hit.closest('button')!.textContent).toContain('Go Back');
   });
 
   it('rings the focused label in the text color', async () => {
