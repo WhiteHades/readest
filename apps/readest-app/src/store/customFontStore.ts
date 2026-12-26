@@ -31,6 +31,7 @@ interface FontStoreState {
   fonts: CustomFont[];
   // Only managed fonts participate in deletion, migration and sync.
   linkedFonts: CustomFont[];
+  savingLinks: boolean;
   loading: boolean;
 
   setFonts: (fonts: CustomFont[]) => void;
@@ -90,6 +91,7 @@ function toSettingsFont(font: CustomFont): CustomFont {
 export const useCustomFontStore = create<FontStoreState>((set, get) => ({
   fonts: [],
   linkedFonts: [],
+  savingLinks: false,
   loading: false,
 
   setFonts: (fonts) => set({ fonts }),

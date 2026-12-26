@@ -34,6 +34,7 @@ function makeSettings(overrides: Partial<SystemSettings> = {}): SystemSettings {
     migrationVersion: 3,
     localBooksDir: '/Users/me/Books',
     customRootDir: '/Users/me/readest',
+    linkedFontPaths: ['/Fonts/Inter.ttf'],
     externalLibraryFolders: ['/Users/me/Duokan', '/Users/me/Calibre'],
     keepLogin: true,
     screenBrightness: 0.7,
@@ -166,6 +167,7 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
     const out = rec(sanitizeSettingsForBackup(makeSettings()));
     expect(out['localBooksDir']).toBeUndefined();
     expect(out['customRootDir']).toBeUndefined();
+    expect(out['linkedFontPaths']).toBeUndefined();
     expect(out['externalLibraryFolders']).toBeUndefined();
     expect(out['savedBookCoverForLockScreenPath']).toBeUndefined();
   });
@@ -786,12 +788,14 @@ describe('mergeRestoredSettings', () => {
 
   it('preserves device-specific fields absent from the backup', () => {
     const current = makeSettings({
+      linkedFontPaths: ['/device/Fonts/Lora.ttf'],
       localBooksDir: '/device/Books',
       version: 9,
       migrationVersion: 7,
     });
     const backup = sanitizeSettingsForBackup(makeSettings());
     const merged = mergeRestoredSettings(current, backup);
+    expect(merged.linkedFontPaths).toEqual(current.linkedFontPaths);
     expect(merged.localBooksDir).toBe('/device/Books');
     expect(merged.version).toBe(9);
     expect(merged.migrationVersion).toBe(7);

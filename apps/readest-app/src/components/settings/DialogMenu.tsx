@@ -29,7 +29,7 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
   const { envConfig, appService } = useEnv();
   const { setFontPanelView } = useSettingsStore();
   const { getViewSettings } = useReaderStore();
-  const { getAllFonts, removeFont, saveCustomFonts } = useCustomFontStore();
+  const { getAllFonts, removeFont, saveCustomFonts, savingLinks } = useCustomFontStore();
   const viewSettings = getViewSettings(bookKey);
   const isSettingsGlobal = viewSettings?.isGlobal ?? true;
 
@@ -84,7 +84,11 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
       <MenuItem label={resetLabel || _('Reset Settings')} onClick={handleResetToDefaults} />
       {activePanel === 'Font' && (
         <>
-          <MenuItem label={_('Clear Custom Fonts')} onClick={handleClearCustomFont} />
+          <MenuItem
+            label={_('Clear Custom Fonts')}
+            disabled={savingLinks}
+            onClick={handleClearCustomFont}
+          />
           <MenuItem label={_('Manage Custom Fonts')} onClick={handleManageCustomFont} />
         </>
       )}

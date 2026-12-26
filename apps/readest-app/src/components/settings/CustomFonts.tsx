@@ -41,6 +41,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
   const {
     fonts: customFonts,
     linkedFonts,
+    savingLinks,
     addFont,
     loadFont,
     removeFont,
@@ -69,14 +70,20 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
   const currentFontFamily =
     currentDefaultFont === 'serif' ? viewSettings.serifFont : viewSettings.sansSerifFont;
 
-  const saveLinks = (paths: string[]) => {
+  const saveLinks = async (paths: string[]) => {
+    if (useCustomFontStore.getState().savingLinks) return;
+    useCustomFontStore.setState({ savingLinks: true });
     const previous = useSettingsStore.getState().settings.linkedFontPaths;
-    void saveSysSettings(envConfig, 'linkedFontPaths', paths).catch(() => {
+    try {
+      await saveSysSettings(envConfig, 'linkedFontPaths', paths);
+    } catch {
       const { settings, setSettings } = useSettingsStore.getState();
       if (settings.linkedFontPaths === paths)
         setSettings({ ...settings, linkedFontPaths: previous });
       eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to save font links') });
-    });
+    } finally {
+      useCustomFontStore.setState({ savingLinks: false });
+    }
   };
 
   const linkFonts = async () => {
@@ -311,6 +318,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
           <button
             type='button'
             className='btn btn-ghost border-base-200 min-h-12 h-auto rounded-2xl border px-2 text-sm font-medium'
+            disabled={savingLinks}
             onClick={linkFonts}
           >
             <MdLink className='h-5 w-5 shrink-0' />
@@ -337,6 +345,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
               type='button'
               className='btn btn-ghost h-12 w-12'
               aria-label={_('Unlink') + ' ' + font.name}
+              disabled={savingLinks}
               title={_('Unlink')}
               onClick={() =>
                 saveLinks((settings.linkedFontPaths ?? []).filter((p) => p !== font.path))

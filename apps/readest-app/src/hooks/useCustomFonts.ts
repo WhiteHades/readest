@@ -52,7 +52,7 @@ export const useLinkedFonts = () => {
     const load = async () => {
       const next: CustomFont[] = [];
       for (const path of paths ?? []) {
-        if (!/^(?:[a-z]:[\\/]|\/|\\\\).+\.(ttf|otf|woff2?)$/i.test(path)) continue;
+        if (!/^(?:[a-z]:[\\/]|\/|\\\\).+\.(ttf|otf|woff2?)$/is.test(path)) continue;
         const existing = previous.find((font) => font.path === path && font.loaded);
         if (existing) {
           next.push(existing);
