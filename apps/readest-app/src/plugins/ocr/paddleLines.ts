@@ -155,12 +155,15 @@ export const readLines = async (
       : threads === 1
         ? 1
         : BATCH_SIZE;
+    const size = 3 * LINE_HEIGHT * width;
+    let pixels: Float32Array | undefined;
     for (let start = 0; start < indexes.length; start += batchSize) {
       await yieldToCancellation(signal);
       checkRunning?.();
       const batch = indexes.slice(start, start + batchSize);
-      const size = 3 * LINE_HEIGHT * width;
-      const pixels = new Float32Array(batch.length * size);
+      // Crops can have different amounts of padding at the same input width.
+      if (pixels?.length === batch.length * size) pixels.fill(0);
+      else pixels = new Float32Array(batch.length * size);
       for (const [position, index] of batch.entries()) {
         writeLine(crops[index]!, pixels, position * size, width);
       }
