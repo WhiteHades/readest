@@ -30,7 +30,7 @@ import type { LibrarySearchTarget } from '@/types/book';
 import { navigateToLibrary, navigateToReader } from '@/utils/nav';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
 import { listFormater, markBookDeleted } from '@/utils/book';
-import { getImportErrorMessage } from '@/services/errors';
+import { BookFileNotFoundError, getImportErrorMessage, ImportError } from '@/services/errors';
 import { ingestFile } from '@/services/ingestService';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { eventDispatcher } from '@/utils/event';
@@ -1482,6 +1482,28 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return importedCount > 0;
   };
 
+  const handleMergeBooks = async (books: Book[]) => {
+    if (!appService || loading) return;
+    setLoading(true);
+    try {
+      const { mergeEpubs } = await import('@/services/mergeEpubs');
+      const file = await mergeEpubs(appService, books);
+      const { importedCount } = await importBooks([{ file }], getImportTargetGroupId());
+      if (importedCount) handleSetSelectMode(false);
+    } catch (error) {
+      console.error('Failed to merge EPUBs:', error);
+      const message =
+        error instanceof BookFileNotFoundError
+          ? _('Book file is not available locally')
+          : error instanceof ImportError
+            ? _(error.message)
+            : _('Failed to merge EPUBs');
+      eventDispatcher.dispatch('toast', { type: 'error', message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleImportComicFolder = async (file: File, isReconnect: boolean) => {
     setIsSelectMode(false);
     // A reconnected comic stays in the group it is in.
@@ -2281,6 +2303,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                   isSelectNone={isSelectNone}
                   onScrollerRef={setScroller}
                   handleImportBooks={setImportMenuAnchor}
+                  onMergeBooks={handleMergeBooks}
                   handleBookUpload={handleBookUpload}
                   handleBookDownload={handleBookDownload}
                   handleBookDelete={handleBookDelete('both')}

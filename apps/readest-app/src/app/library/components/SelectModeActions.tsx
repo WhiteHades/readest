@@ -10,6 +10,7 @@ import {
   MdWifiTethering,
   MdLabelOutline,
   MdOutlineArchive,
+  MdMerge,
 } from 'react-icons/md';
 import { IoShareSocialOutline } from 'react-icons/io5';
 import { LuFolderPlus } from 'react-icons/lu';
@@ -50,6 +51,7 @@ interface SelectModeActionsProps {
   sendNearbyEnabled?: boolean;
   onSendNearby?: () => void;
   onPack?: () => void;
+  onMerge?: () => void;
   onDelete: () => void;
   onCancel: () => void;
   // Reports the popup's rendered height (including its safe-area padding) so the
@@ -75,6 +77,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
   sendNearbyEnabled = false,
   onSendNearby,
   onPack,
+  onMerge,
   onDelete,
   onCancel,
   onHeightChange,
@@ -226,6 +229,16 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
           >
             <MdOutlineArchive />
             <div>{_('Pack')}</div>
+          </button>
+        )}
+        {onMerge && (
+          <button
+            onClick={onMerge}
+            title={_('Merge EPUBs in selection order')}
+            className='flex min-h-11 min-w-11 flex-col items-center justify-center gap-1'
+          >
+            <MdMerge />
+            <div>{_('Merge')}</div>
           </button>
         )}
         <button
