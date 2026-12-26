@@ -473,6 +473,8 @@
   "Custom Fonts": "Font Kustom",
   "Cancel Delete": "Batal Hapus",
   "Import Font": "Impor Font",
+  "Use Fonts in Place": "Gunakan tanpa menyalin",
+  "Failed to save font links": "Gagal menyimpan tautan fon",
   "Delete Font": "Hapus Font",
   "Tips": "Tips",
   "Custom fonts can be selected from the font lists in the Font panel": "Font kustom dapat dipilih dari daftar font di panel Font",

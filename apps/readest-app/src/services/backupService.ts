@@ -66,6 +66,7 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'customRootDir',
   'externalLibraryFolders',
   'autoImportFolders',
+  'linkedFontPaths',
   'autoImportFlattenFolders',
   'autoImportFolderFormats',
   'autoImportFolderMinSizes',

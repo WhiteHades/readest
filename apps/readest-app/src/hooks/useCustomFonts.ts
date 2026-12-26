@@ -1,4 +1,15 @@
 import { useEffect } from 'react';
+import {
+  CustomFont,
+  getFontFormat,
+  getFontId,
+  getMimeType,
+  mountCustomFont,
+  unmountCustomFont,
+} from '@/styles/fonts';
+import { getFilename } from '@/utils/path';
+import { readAndClose } from '@/utils/file';
+import { parseFontInfo } from '@/utils/font';
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
@@ -25,4 +36,61 @@ export const useCustomFonts = () => {
     void loadCustomFonts(envConfig);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService, settings?.customFonts, envConfig]);
+};
+
+// Load once per window, even when several books are open.
+export const useLinkedFonts = () => {
+  const { appService } = useEnv();
+  const paths = useSettingsStore((s) => s.settings.linkedFontPaths);
+
+  useEffect(() => {
+    if (!appService?.isDesktopApp) return;
+    const previous = useCustomFontStore.getState().linkedFonts;
+    if (!paths?.length && !previous.length) return;
+    let cancelled = false;
+    const pending: string[] = [];
+    const load = async () => {
+      const next: CustomFont[] = [];
+      for (const path of paths ?? []) {
+        if (!/^(?:[a-z]:[\\/]|\/|\\\\).+\.(ttf|otf|woff2?)$/i.test(path)) continue;
+        const existing = previous.find((font) => font.path === path && font.loaded);
+        if (existing) {
+          next.push(existing);
+          continue;
+        }
+        const name = getFilename(path);
+        const id = 'linked-' + getFontId(path);
+        try {
+          const bytes = await readAndClose(await appService.openFile(path, 'None'));
+          if (cancelled) return;
+          await new FontFace(id, bytes).load();
+          if (cancelled) return;
+          const info = parseFontInfo(bytes, name);
+          const blob = new Blob([bytes], { type: getMimeType(getFontFormat(path)) });
+          const blobUrl = URL.createObjectURL(blob);
+          pending.push(blobUrl);
+          next.push({ ...info, id, path, loaded: true, blobUrl });
+        } catch {
+          if (cancelled) return;
+          next.push({ id, path, name, unavailable: true });
+        }
+      }
+      for (const font of previous) {
+        if (font.blobUrl && !next.includes(font)) {
+          URL.revokeObjectURL(font.blobUrl);
+          unmountCustomFont(document, font);
+        }
+      }
+      for (const font of next) {
+        if (font.loaded && !previous.includes(font)) mountCustomFont(document, font);
+      }
+      pending.length = 0;
+      useCustomFontStore.setState({ linkedFonts: next });
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      pending.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [appService, paths]);
 };

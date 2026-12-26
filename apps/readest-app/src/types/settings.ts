@@ -733,6 +733,7 @@ export interface SystemSettings {
   libraryBackgroundOpacity?: number;
   libraryBackgroundSize?: string;
   customFonts: CustomFont[];
+  linkedFontPaths?: string[];
   customTextures: CustomTexture[];
   customDictionaries: ImportedDictionary[];
   dictionarySettings: DictionarySettings;

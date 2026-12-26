@@ -473,6 +473,8 @@
   "Custom Fonts": "ฟอนต์กำหนดเอง",
   "Cancel Delete": "ยกเลิกการลบ",
   "Import Font": "นำเข้าฟอนต์",
+  "Use Fonts in Place": "ใช้โดยไม่คัดลอก",
+  "Failed to save font links": "บันทึกลิงก์แบบอักษรไม่สำเร็จ",
   "Delete Font": "ลบฟอนต์",
   "Tips": "เคล็ดลับ",
   "Custom fonts can be selected from the font lists in the Font panel": "ฟอนต์กำหนดเองสามารถเลือกได้จากรายการฟอนต์ในแผงฟอนต์",

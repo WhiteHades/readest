@@ -103,7 +103,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   const { envConfig, appService } = useEnv();
   const { getView, getViewSettings } = useReaderStore();
   const { settings, fontPanelView, setFontPanelView } = useSettingsStore();
-  const { fonts: allCustomFonts, getFontFamilies } = useCustomFontStore();
+  const { fonts: allCustomFonts, linkedFonts, getFontFamilies } = useCustomFontStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
   const view = getView(bookKey);
 
@@ -197,7 +197,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
 
   useEffect(() => {
     setCustomFonts(getFontFamilies());
-  }, [allCustomFonts, getFontFamilies]);
+  }, [allCustomFonts, linkedFonts, getFontFamilies]);
 
   useEffect(() => {
     setSerifFont(viewSettings.serifFont);

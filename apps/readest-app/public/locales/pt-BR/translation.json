@@ -1095,6 +1095,8 @@
   "Custom Fonts": "Fontes personalizadas",
   "Delete Font": "Excluir fonte",
   "Import Font": "Importar fonte",
+  "Use Fonts in Place": "Usar sem copiar",
+  "Failed to save font links": "Não foi possível salvar os links das fontes",
   "Supported font formats: .ttf, .otf, .woff, .woff2": "Formatos de fonte suportados: .ttf, .otf, .woff, .woff2",
   "Custom fonts can be selected from the font lists in the Font panel": "Fontes personalizadas podem ser selecionadas nas listas de fontes do painel Fonte",
   "Apply to All Books": "Aplicar a todos os livros",

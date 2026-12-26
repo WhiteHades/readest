@@ -29,6 +29,8 @@ const publishFontDelete = (font: CustomFont): void => {
 
 interface FontStoreState {
   fonts: CustomFont[];
+  // Only managed fonts participate in deletion, migration and sync.
+  linkedFonts: CustomFont[];
   loading: boolean;
 
   setFonts: (fonts: CustomFont[]) => void;
@@ -87,6 +89,7 @@ function toSettingsFont(font: CustomFont): CustomFont {
 
 export const useCustomFontStore = create<FontStoreState>((set, get) => ({
   fonts: [],
+  linkedFonts: [],
   loading: false,
 
   setFonts: (fonts) => set({ fonts }),
@@ -374,8 +377,7 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
 
   getFontFamilies: () => {
     return get()
-      .getAvailableFonts()
-      .filter((font) => font.loaded && !font.error)
+      .getLoadedFonts()
       .map((font) => font.family || font.name)
       .filter((value, index, self) => self.indexOf(value) === index)
       .sort((a, b) => a.localeCompare(b));
@@ -384,6 +386,7 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
   getLoadedFonts: () => {
     return get()
       .getAvailableFonts()
+      .concat(get().linkedFonts)
       .filter((font) => font.loaded && !font.error);
   },
 

@@ -75,7 +75,7 @@ import { applyScrollableStyle, applyTableTouchScroll } from '@/utils/scrollable'
 import { type ClaimSwipe, watchSwipes } from '@/utils/swipePaging';
 import { bindInlineEventHandlers } from '@/utils/inlineEventHandlers';
 import { classifyAndTagStandaloneDiagrams } from '@/utils/imageClassifier';
-import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
+import { mountAdditionalFonts, mountCustomFont, unmountCustomFont } from '@/styles/fonts';
 import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils/imageBackground';
 import { bindSplitPages, splitWidePage } from '@/app/reader/utils/splitWidePages';
 import { trimComicMargins } from '@/app/reader/utils/trimComicMargins';
@@ -223,7 +223,8 @@ const FoliateViewer: React.FC<{
     useThemeStore();
   const duoPose = useDuoPose();
   const { settings } = useSettingsStore();
-  const { loadFont, loadCustomFonts, getLoadedFonts, getAvailableFonts } = useCustomFontStore();
+  const { linkedFonts, loadFont, loadCustomFonts, getLoadedFonts, getAvailableFonts } =
+    useCustomFontStore();
   // Per-field selectors — see store/readerProgressStore.ts header for the
   // "destructure-subscribes-the-whole-store" rationale.
   const getView = useReaderStore((s) => s.getView);
@@ -1614,6 +1615,7 @@ const FoliateViewer: React.FC<{
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    linkedFonts,
     themeCode,
     isDarkMode,
     viewSettings?.scrolled,
@@ -1692,6 +1694,19 @@ const FoliateViewer: React.FC<{
     viewSettings?.wordLensHintLang,
     vocabularyMarksSignature,
   ]);
+
+  useEffect(() => {
+    if (!linkedFonts?.length) return;
+    const contents = () => viewRef.current?.renderer?.getContents() ?? [];
+    for (const font of linkedFonts) {
+      if (font.loaded) contents().forEach(({ doc }) => mountCustomFont(doc, font));
+    }
+    return () => {
+      for (const font of linkedFonts) {
+        contents().forEach(({ doc }) => unmountCustomFont(doc, font));
+      }
+    };
+  }, [linkedFonts]);
 
   useEffect(() => {
     const mountCustomFonts = async () => {

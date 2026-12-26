@@ -51,6 +51,8 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
   };
 
   const handleClearCustomFont = () => {
+    const { settings, setSettings } = useSettingsStore.getState();
+    if (settings.linkedFontPaths?.length) setSettings({ ...settings, linkedFontPaths: [] });
     getAllFonts().forEach((font) => {
       if (removeFont(font.id)) {
         appService!.deleteFont(font);

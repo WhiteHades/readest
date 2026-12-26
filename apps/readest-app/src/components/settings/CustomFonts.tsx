@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useRef, useState } from 'react';
-import { MdAdd, MdDelete, MdOutlineCloudDownload } from 'react-icons/md';
+import { MdLink, MdLinkOff, MdAdd, MdDelete, MdOutlineCloudDownload } from 'react-icons/md';
 import { IoMdCloseCircleOutline } from 'react-icons/io';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
@@ -9,13 +9,14 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { useTransferStore } from '@/store/transferStore';
 import { useFileSelector } from '@/hooks/useFileSelector';
-import { saveViewSettings } from '@/helpers/settings';
+import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
 import { CustomFont, mountCustomFont } from '@/styles/fonts';
 import {
   queueReplicaBinaryDownload,
   queueReplicaBinaryUpload,
 } from '@/services/sync/replicaBinaryUpload';
 import { runFileFontDownload } from '@/services/sync/file/runLibrarySync';
+import { normalizeFilePathForIndex } from '@/services/bookService';
 import { eventDispatcher } from '@/utils/event';
 import { Tips } from './primitives';
 import { useSettingsSubPageBack } from './settingsSubPageBack';
@@ -39,6 +40,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
   const { settings } = useSettingsStore();
   const {
     fonts: customFonts,
+    linkedFonts,
     addFont,
     loadFont,
     removeFont,
@@ -66,6 +68,34 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
 
   const currentFontFamily =
     currentDefaultFont === 'serif' ? viewSettings.serifFont : viewSettings.sansSerifFont;
+
+  const saveLinks = (paths: string[]) => {
+    const previous = useSettingsStore.getState().settings.linkedFontPaths;
+    void saveSysSettings(envConfig, 'linkedFontPaths', paths).catch(() => {
+      const { settings, setSettings } = useSettingsStore.getState();
+      if (settings.linkedFontPaths === paths)
+        setSettings({ ...settings, linkedFontPaths: previous });
+      eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to save font links') });
+    });
+  };
+
+  const linkFonts = async () => {
+    const { files } = await selectFiles({ type: 'fonts', multiple: true });
+    if (!files.length || !appService) return;
+    const normalize = (path: string) => normalizeFilePathForIndex(path, appService.osPlatform);
+    const managed = normalize(await appService.resolveFilePath('', 'Data')) + '/';
+    const paths = new Map(
+      useSettingsStore.getState().settings.linkedFontPaths?.map((path) => [normalize(path), path]),
+    );
+    for (const { path } of files) {
+      if (!path || normalize(path).startsWith(managed)) {
+        eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to load files') });
+        continue;
+      }
+      paths.set(normalize(path), path);
+    }
+    if (paths.size) saveLinks([...paths.values()]);
+  };
 
   const handleImportFont = () => {
     selectFiles({ type: 'fonts', multiple: true }).then(async (result) => {
@@ -277,6 +307,45 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
           </span>
           <span className='line-clamp-1'>{_('Import Font')}</span>
         </button>
+        {appService?.isDesktopApp && (
+          <button
+            type='button'
+            className='btn btn-ghost border-base-200 min-h-12 h-auto rounded-2xl border px-2 text-sm font-medium'
+            onClick={linkFonts}
+          >
+            <MdLink className='h-5 w-5 shrink-0' />
+            {_('Use Fonts in Place')}
+          </button>
+        )}
+        {linkedFonts.map((font) => (
+          <div
+            key={font.id}
+            className='border-base-200 col-span-2 flex items-center rounded-2xl border'
+          >
+            <button
+              type='button'
+              className='h-12 min-w-0 flex-1 truncate px-3 text-start'
+              disabled={!font.loaded}
+              title={font.path}
+              style={{ fontFamily: font.family }}
+              onClick={() => handleSelectFamily({ name: font.family || font.name, fonts: [font] })}
+            >
+              {font.name}
+              {font.unavailable && ' (' + _('Unavailable') + ')'}
+            </button>
+            <button
+              type='button'
+              className='btn btn-ghost h-12 w-12'
+              aria-label={_('Unlink') + ' ' + font.name}
+              title={_('Unlink')}
+              onClick={() =>
+                saveLinks((settings.linkedFontPaths ?? []).filter((p) => p !== font.path))
+              }
+            >
+              <MdLinkOff className='h-5 w-5' />
+            </button>
+          </div>
+        ))}
 
         {importingFont && (
           <div className='card border-base-200 bg-base-100 h-12 border shadow-xs'>

@@ -477,6 +477,8 @@
   "Custom Fonts": "فونت‌های سفارشی",
   "Cancel Delete": "لغو حذف",
   "Import Font": "وارد کردن فونت",
+  "Use Fonts in Place": "استفاده از قلم‌ها بدون کپی",
+  "Failed to save font links": "ذخیرهٔ پیوندهای قلم‌ها انجام نشد",
   "Delete Font": "حذف فونت",
   "Tips": "نکات",
   "Custom fonts can be selected from the font lists in the Font panel": "فونت‌های سفارشی را می‌توان از فهرست‌های فونت در پنل فونت انتخاب کرد",

@@ -474,6 +474,8 @@
   "Custom Fonts": "カスタムフォント",
   "Cancel Delete": "削除をキャンセル",
   "Import Font": "フォント追加",
+  "Use Fonts in Place": "フォントをコピーせずに使用",
+  "Failed to save font links": "フォントのリンクを保存できませんでした",
   "Delete Font": "フォントを削除",
   "Tips": "ヒント",
   "Custom fonts can be selected from the font lists in the Font panel": "カスタムフォントはフォントパネルのフォント一覧から選択できます。",

@@ -477,6 +477,8 @@
   "Custom Fonts": "Aangepaste Lettertypen",
   "Cancel Delete": "Verwijderen Annuleren",
   "Import Font": "Lettertype Importeren",
+  "Use Fonts in Place": "Direct gebruiken",
+  "Failed to save font links": "Kan koppelingen naar lettertypen niet opslaan",
   "Delete Font": "Lettertype Verwijderen",
   "Tips": "Tips",
   "Custom fonts can be selected from the font lists in the Font panel": "Aangepaste lettertypen kunnen worden geselecteerd uit de lettertypelijsten in het paneel Lettertype",

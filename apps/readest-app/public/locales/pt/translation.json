@@ -481,6 +481,8 @@
   "Custom Fonts": "Fontes Personalizadas",
   "Cancel Delete": "Cancelar Exclusão",
   "Import Font": "Importar Fonte",
+  "Use Fonts in Place": "Usar sem copiar",
+  "Failed to save font links": "Não foi possível guardar as ligações para os tipos de letra",
   "Delete Font": "Excluir Fonte",
   "Tips": "Dicas",
   "Custom fonts can be selected from the font lists in the Font panel": "Fontes personalizadas podem ser selecionadas nas listas de fontes do painel Fonte",
