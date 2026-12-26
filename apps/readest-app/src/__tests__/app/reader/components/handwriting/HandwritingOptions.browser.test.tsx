@@ -31,6 +31,7 @@ const Options = ({ marker = false }) => {
         onSelectWidth={setWidth}
         onSelectColor={() => {}}
       />
+      <output>{width}</output>
     </div>
   );
 };
@@ -68,10 +69,44 @@ describe('handwriting width slider in Chromium', () => {
     const decrease = screen.getByRole('button', { name: 'Decrease' });
     fireEvent.click(decrease);
     expect(slider.value).toBe('0.005');
-    expect(decrease.hasAttribute('disabled')).toBe(true);
+    expect(decrease.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(decrease);
+    expect(slider.value).toBe('0.005');
     fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
     expect(slider.value).toBe('0.0055');
     fireEvent.change(slider, { target: { value: '0.04' } });
     expect(slider.value).toBe('0.04');
+  });
+
+  it('takes the slider back to the width it had before a step', () => {
+    render(<Options marker />);
+    fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+    expect(screen.getByRole('status').textContent).toBe('0.0305');
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0.03' } });
+    expect(screen.getByRole('status').textContent).toBe('0.03');
+  });
+
+  it.each([false, true])('dims a button at its limit once, eink=%s', (eink) => {
+    h.isEink = eink;
+    document.documentElement.setAttribute('data-eink', String(eink));
+    render(<Options marker />);
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0.005' } });
+    const opacity = (name: string) =>
+      getComputedStyle(screen.getByRole('button', { name })).opacity;
+    // daisyUI pales the icon, but on e-ink every icon is drawn in full ink.
+    expect(opacity('Decrease')).toBe(eink ? '0.4' : '1');
+    expect(opacity('Increase')).toBe('1');
+  });
+
+  // Without the focus, the next Space would turn the page.
+  it('keeps the focus on a button that reaches the limit', async () => {
+    render(<Options marker />);
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0.0055' } });
+    const decrease = screen.getByRole('button', { name: 'Decrease' });
+    decrease.focus();
+    fireEvent.click(decrease);
+    expect(screen.getByRole('status').textContent).toBe('0.005');
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    expect(document.activeElement).toBe(decrease);
   });
 });
