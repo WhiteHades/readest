@@ -9,7 +9,8 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { useTransferStore } from '@/store/transferStore';
 import { useFileSelector } from '@/hooks/useFileSelector';
-import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
+import { useSaveFontLinks } from '@/hooks/useCustomFonts';
+import { saveViewSettings } from '@/helpers/settings';
 import { CustomFont, mountCustomFont } from '@/styles/fonts';
 import {
   queueReplicaBinaryDownload,
@@ -70,21 +71,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
   const currentFontFamily =
     currentDefaultFont === 'serif' ? viewSettings.serifFont : viewSettings.sansSerifFont;
 
-  const saveLinks = async (paths: string[]) => {
-    if (useCustomFontStore.getState().savingLinks) return;
-    useCustomFontStore.setState({ savingLinks: true });
-    const previous = useSettingsStore.getState().settings.linkedFontPaths;
-    try {
-      await saveSysSettings(envConfig, 'linkedFontPaths', paths);
-    } catch {
-      const { settings, setSettings } = useSettingsStore.getState();
-      if (settings.linkedFontPaths === paths)
-        setSettings({ ...settings, linkedFontPaths: previous });
-      eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to save font links') });
-    } finally {
-      useCustomFontStore.setState({ savingLinks: false });
-    }
-  };
+  const saveLinks = useSaveFontLinks();
 
   const linkFonts = async () => {
     const { files } = await selectFiles({ type: 'fonts', multiple: true });

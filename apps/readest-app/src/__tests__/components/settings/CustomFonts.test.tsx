@@ -336,8 +336,33 @@ describe('CustomFonts import', () => {
     expect(saveSettings).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps linked and imported fonts when clearing the links fails', async () => {
+    const links = ['/fonts/Inter.woff2'];
+    useSettingsStore.getState().settings.linkedFontPaths = links;
+    const deleteFont = vi.fn();
+    env.appService = {
+      deleteFont,
+      saveSettings: vi.fn().mockRejectedValue(new Error('disk full')),
+    };
+    env.envConfig = { getAppService: async () => env.appService };
+    const imported = cloudFont();
+    useCustomFontStore.setState({ fonts: [imported] });
+    const toast = vi.spyOn(eventDispatcher, 'dispatch');
+    render(<DialogMenu bookKey='' activePanel='Font' onReset={vi.fn()} />);
+    fireEvent.click(screen.getByText('Clear Custom Fonts'));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith('toast', {
+        type: 'error',
+        message: 'Failed to save font links',
+      }),
+    );
+    expect(useSettingsStore.getState().settings.linkedFontPaths).toEqual(links);
+    expect(useCustomFontStore.getState().getAllFonts()).toEqual([imported]);
+    expect(deleteFont).not.toHaveBeenCalled();
+  });
+
   it('keeps linked files separate from imports, including missing files and unusual paths', async () => {
-    const path = '/font\ncollection/Inter.woff2';
+    const path = '/font\ncollection/Inter\nRegular.woff2';
     const missing = '/fonts/Moved.ttf';
     const file = new File([readFileSync('public/fonts/InterVariable.woff2')], 'Inter.woff2');
     const deleteFont = vi.fn();
@@ -367,7 +392,8 @@ describe('CustomFonts import', () => {
     fireEvent.click(screen.getByText('Use Fonts in Place'));
     await screen.findByText('Moved.ttf (Unavailable)');
     const store = useCustomFontStore.getState;
-    expect(store().getFontFamilies()).toEqual(['Inter']);
+    expect(store().getFontFamilies()).toEqual(['Inter Regular']);
+    expect(store().getLoadedFonts()[0]!.path).toBe(path);
     const revoke = vi.spyOn(URL, 'revokeObjectURL');
     const url = store().getLoadedFonts()[0]!.blobUrl;
     fireEvent.click(screen.getByRole('button', { name: 'Unlink Moved.ttf' }));
@@ -386,7 +412,8 @@ describe('CustomFonts import', () => {
     await waitFor(() => expect(revoke).toHaveBeenCalledWith(url));
     await act(async () => loading.resolve(file));
     expect(store().linkedFonts).toEqual([]);
-    expect(useSettingsStore.getState().settings.customFonts).toEqual([]);
+    expect(useSettingsStore.getState().settings.customFonts).toBeUndefined();
+    expect(useSettingsStore.getState().settings.linkedFontPaths).toEqual([]);
     expect(deleteFont).not.toHaveBeenCalled();
   });
 

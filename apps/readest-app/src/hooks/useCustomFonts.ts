@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   CustomFont,
+  createFontFamily,
   getFontFormat,
   getFontId,
   getMimeType,
@@ -10,6 +11,9 @@ import {
 import { getFilename } from '@/utils/path';
 import { readAndClose } from '@/utils/file';
 import { parseFontInfo } from '@/utils/font';
+import { useTranslation } from '@/hooks/useTranslation';
+import { saveSysSettings } from '@/helpers/settings';
+import { eventDispatcher } from '@/utils/event';
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
@@ -36,6 +40,29 @@ export const useCustomFonts = () => {
     void loadCustomFonts(envConfig);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService, settings?.customFonts, envConfig]);
+};
+
+export const useSaveFontLinks = () => {
+  const { envConfig } = useEnv();
+  const _ = useTranslation();
+  return async (paths: string[]) => {
+    if (useCustomFontStore.getState().savingLinks) return false;
+    const previous = useSettingsStore.getState().settings.linkedFontPaths;
+    if (!paths.length && !previous?.length) return true;
+    useCustomFontStore.setState({ savingLinks: true });
+    try {
+      await saveSysSettings(envConfig, 'linkedFontPaths', paths);
+      return true;
+    } catch {
+      const { settings, setSettings } = useSettingsStore.getState();
+      if (settings.linkedFontPaths === paths)
+        setSettings({ ...settings, linkedFontPaths: previous });
+      eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to save font links') });
+      return false;
+    } finally {
+      useCustomFontStore.setState({ savingLinks: false });
+    }
+  };
 };
 
 // Load once per window, even when several books are open.
@@ -66,6 +93,7 @@ export const useLinkedFonts = () => {
           await new FontFace(id, bytes).load();
           if (cancelled) return;
           const info = parseFontInfo(bytes, name);
+          info.family = createFontFamily(info.family);
           const blob = new Blob([bytes], { type: getMimeType(getFontFormat(path)) });
           const blobUrl = URL.createObjectURL(blob);
           pending.push(blobUrl);

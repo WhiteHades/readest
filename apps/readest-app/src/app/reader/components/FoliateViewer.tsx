@@ -1585,18 +1585,23 @@ const FoliateViewer: React.FC<{
     footnotePopupShown,
   ]);
 
+  const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
+  const getPageDocs = useCallback(() => {
+    const renderer = viewRef.current?.renderer;
+    if (!renderer) return [];
+    return isFixedLayout
+      ? getFixedLayoutDocs(renderer)
+      : renderer.getContents().map(({ doc }) => doc);
+  }, [isFixedLayout]);
+
   useEffect(() => {
     if (viewRef.current && viewRef.current.renderer) {
       const renderer = viewRef.current.renderer;
       const viewSettings = getViewSettings(bookKey)!;
       const pageSettings = getPageViewSettings(viewSettings);
       viewRef.current.renderer.setStyles?.(getStyles(viewSettings, undefined, getLoadedFonts()));
-      const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
-      const docs = isFixedLayout
-        ? getFixedLayoutDocs(renderer)
-        : renderer.getContents().map(({ doc }) => doc);
       // A section still loading has no body yet; its load handler stamps it.
-      docs.forEach((doc) => {
+      getPageDocs().forEach((doc) => {
         if (!doc.body) return;
         if (isFixedLayout) {
           applyFixedlayoutStyles(doc, pageSettings, undefined, bookData?.book?.format);
@@ -1616,6 +1621,7 @@ const FoliateViewer: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     linkedFonts,
+    getPageDocs,
     themeCode,
     isDarkMode,
     viewSettings?.scrolled,
@@ -1697,24 +1703,25 @@ const FoliateViewer: React.FC<{
 
   useEffect(() => {
     if (!linkedFonts?.length) return;
-    const contents = () => viewRef.current?.renderer?.getContents() ?? [];
-    for (const font of linkedFonts) {
-      if (font.loaded) contents().forEach(({ doc }) => mountCustomFont(doc, font));
-    }
-    return () => {
+    const apply = (update: typeof mountCustomFont) => {
+      const docs = getPageDocs();
       for (const font of linkedFonts) {
-        contents().forEach(({ doc }) => unmountCustomFont(doc, font));
+        if (font.loaded) docs.forEach((doc) => update(doc, font));
       }
     };
-  }, [linkedFonts]);
+    apply(mountCustomFont);
+    return () => apply(unmountCustomFont);
+  }, [linkedFonts, getPageDocs]);
 
   useEffect(() => {
     const mountCustomFonts = async () => {
       await loadCustomFonts(envConfig);
-      getLoadedFonts().forEach((font) => {
+      const fonts = getLoadedFonts();
+      if (!fonts.length) return;
+      const docs = getPageDocs();
+      fonts.forEach((font) => {
         mountCustomFont(document, font);
-        const docs = viewRef.current?.renderer.getContents();
-        docs?.forEach(({ doc }) => mountCustomFont(doc, font));
+        docs.forEach((doc) => mountCustomFont(doc, font));
       });
     };
     if (settings.customFonts) {

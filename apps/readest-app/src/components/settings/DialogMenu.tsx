@@ -5,6 +5,8 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useReaderStore } from '@/store/readerStore';
 import { useCustomFontStore } from '@/store/customFontStore';
+import { useSaveFontLinks } from '@/hooks/useCustomFonts';
+import { eventDispatcher } from '@/utils/event';
 import { saveViewSettings } from '@/helpers/settings';
 import { SettingsPanelType } from './SettingsDialog';
 import Menu from '@/components/Menu';
@@ -29,7 +31,8 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
   const { envConfig, appService } = useEnv();
   const { setFontPanelView } = useSettingsStore();
   const { getViewSettings } = useReaderStore();
-  const { getAllFonts, removeFont, saveCustomFonts, savingLinks } = useCustomFontStore();
+  const saveLinks = useSaveFontLinks();
+  const { getAvailableFonts, removeFont, saveCustomFonts, savingLinks } = useCustomFontStore();
   const viewSettings = getViewSettings(bookKey);
   const isSettingsGlobal = viewSettings?.isGlobal ?? true;
 
@@ -50,15 +53,19 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
     setIsDropdownOpen?.(false);
   };
 
-  const handleClearCustomFont = () => {
-    const { settings, setSettings } = useSettingsStore.getState();
-    if (settings.linkedFontPaths?.length) setSettings({ ...settings, linkedFontPaths: [] });
-    getAllFonts().forEach((font) => {
-      if (removeFont(font.id)) {
-        appService!.deleteFont(font);
+  const handleClearCustomFont = async () => {
+    if (!(await saveLinks([]))) return;
+    const fonts = getAvailableFonts();
+    for (const font of fonts) {
+      if (removeFont(font.id)) appService!.deleteFont(font);
+    }
+    if (fonts.length) {
+      try {
+        await saveCustomFonts(envConfig);
+      } catch {
+        eventDispatcher.dispatch('toast', { type: 'error', message: _('An error occurred') });
       }
-    });
-    saveCustomFonts(envConfig);
+    }
     setIsDropdownOpen?.(false);
   };
 
