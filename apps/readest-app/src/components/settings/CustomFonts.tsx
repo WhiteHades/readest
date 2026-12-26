@@ -32,6 +32,36 @@ type FontFamily = {
   fonts: CustomFont[];
 };
 
+const FontAction = ({
+  icon: Icon,
+  children,
+  ...props
+}: React.ComponentProps<'button'> & { icon: React.ElementType }) => (
+  <button
+    type='button'
+    {...props}
+    className={clsx(
+      'bg-base-100 eink-bordered group flex min-h-12 items-center justify-center gap-2 rounded-2xl px-2',
+      'border-base-200 hover:border-base-300 hover:bg-base-300/40 border',
+      'text-base-content text-sm font-medium disabled:opacity-50',
+      'motion-safe:transition-colors motion-safe:duration-150',
+      'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+    )}
+  >
+    <span
+      className={clsx(
+        'eink-inverted flex h-5 w-5 shrink-0 items-center justify-center rounded-full',
+        'bg-base-200 text-base-content/60',
+        'motion-safe:transition-colors motion-safe:duration-150',
+        'group-hover:bg-base-content group-hover:text-base-100',
+      )}
+    >
+      <Icon aria-hidden='true' className='h-3.5 w-3.5' />
+    </span>
+    <span className='wrap-anywhere'>{children}</span>
+  </button>
+);
+
 const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
   const _ = useTranslation();
   const { appService, envConfig } = useEnv();
@@ -272,45 +302,13 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
       </div>
 
       <div className='grid grid-cols-2 gap-4'>
-        {/* Import Font — quiet outlined card matching the surrounding font
-            family cards' visual weight (border-base-200 bg, hover lifts to
-            base-200). Replaces the old loud `border-primary/50 text-primary`
-            CTA styling. eink-bordered keeps the boundary visible in eink. */}
-        <button
-          type='button'
-          onClick={handleImportFont}
-          className={clsx(
-            'bg-base-100 eink-bordered group flex h-12 items-center justify-center gap-2 rounded-2xl',
-            'border-base-200 hover:border-base-300 hover:bg-base-300/40 border',
-            'text-base-content text-sm font-medium',
-            'transition-colors duration-150',
-            'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-          )}
-        >
-          <span
-            className={clsx(
-              // eink-inverted keeps the "+" legible on its dark badge (#4454).
-              'eink-inverted',
-              'flex h-5 w-5 items-center justify-center rounded-full',
-              'bg-base-200 text-base-content/60',
-              'transition-colors duration-150',
-              'group-hover:bg-base-content group-hover:text-base-100',
-            )}
-          >
-            <MdAdd className='h-3.5 w-3.5' />
-          </span>
-          <span className='line-clamp-1'>{_('Import Font')}</span>
-        </button>
+        <FontAction icon={MdAdd} onClick={handleImportFont}>
+          {_('Import Font')}
+        </FontAction>
         {appService?.isDesktopApp && (
-          <button
-            type='button'
-            className='btn btn-ghost border-base-200 min-h-12 h-auto rounded-2xl border px-2 text-sm font-medium'
-            disabled={savingLinks}
-            onClick={linkFonts}
-          >
-            <MdLink className='h-5 w-5 shrink-0' />
+          <FontAction icon={MdLink} onClick={linkFonts} disabled={savingLinks}>
             {_('Use Fonts in Place')}
-          </button>
+          </FontAction>
         )}
         {linkedFonts.map((font) => (
           <div
