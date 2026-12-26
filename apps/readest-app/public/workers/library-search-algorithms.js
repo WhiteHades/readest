@@ -10,13 +10,23 @@ export const MAX_FUZZY_QUERY_LENGTH = 256;
 
 const segmentGraphemes = (text, options) => {
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  return Array.from(segmenter.segment(text), ({ segment, index }) => ({
-    text: segment,
-    start: index,
-    end: index + segment.length,
-    key: normalize(segment, options),
-    looseKey: normalize(segment, { matchCase: false, matchDiacritics: false }),
-  }));
+  const keys = new Map();
+  return Array.from(segmenter.segment(text), ({ segment, index }) => {
+    let cached = keys.get(segment);
+    if (!cached) {
+      cached = {
+        key: normalize(segment, options),
+        looseKey: normalize(segment, { matchCase: false, matchDiacritics: false }),
+      };
+      keys.set(segment, cached);
+    }
+    return {
+      start: index,
+      end: index + segment.length,
+      key: cached.key,
+      looseKey: cached.looseKey,
+    };
+  });
 };
 
 const getTypoBudget = (length) => {
