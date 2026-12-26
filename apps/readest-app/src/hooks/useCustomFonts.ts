@@ -8,6 +8,8 @@ import {
   mountCustomFont,
   unmountCustomFont,
 } from '@/styles/fonts';
+import { runWithConcurrency } from '@/utils/concurrency';
+import { withTimeout } from '@/services/ai/utils/retry';
 import { getFilename } from '@/utils/path';
 import { readAndClose } from '@/utils/file';
 import { parseFontInfo } from '@/utils/font';
@@ -75,50 +77,52 @@ export const useLinkedFonts = () => {
     const previous = useCustomFontStore.getState().linkedFonts;
     if (!paths?.length && !previous.length) return;
     let cancelled = false;
-    const pending: string[] = [];
-    const load = async () => {
-      const next: CustomFont[] = [];
-      for (const path of paths ?? []) {
-        if (!/^(?:[a-z]:[\\/]|\/|\\\\).+\.(ttf|otf|woff2?)$/is.test(path)) continue;
-        const existing = previous.find((font) => font.path === path && font.loaded);
-        if (existing) {
-          next.push(existing);
-          continue;
-        }
-        const name = getFilename(path);
-        const id = 'linked-' + getFontId(path);
-        try {
-          const bytes = await readAndClose(await appService.openFile(path, 'None'));
-          if (cancelled) return;
-          await new FontFace(id, bytes).load();
-          if (cancelled) return;
-          const info = parseFontInfo(bytes, name);
-          info.family = createFontFamily(info.family);
-          const blob = new Blob([bytes], { type: getMimeType(getFontFormat(path)) });
-          const blobUrl = URL.createObjectURL(blob);
-          pending.push(blobUrl);
-          next.push({ ...info, id, path, loaded: true, blobUrl });
-        } catch {
-          if (cancelled) return;
-          next.push({ id, path, name, unavailable: true });
-        }
+    const loaded = new Map(previous.filter((font) => font.loaded).map((font) => [font.path, font]));
+    const next = new Map<string, CustomFont>();
+    for (const path of paths ?? []) {
+      if (!/^(?:[a-z]:[\\/]|\/|\\\\).+\.(ttf|otf|woff2?)$/is.test(path)) continue;
+      next.set(
+        path,
+        loaded.get(path) ?? { id: 'linked-' + getFontId(path), path, name: getFilename(path) },
+      );
+    }
+    for (const font of previous) {
+      if (font.blobUrl && !next.has(font.path)) {
+        URL.revokeObjectURL(font.blobUrl);
+        unmountCustomFont(document, font);
       }
-      for (const font of previous) {
-        if (font.blobUrl && !next.includes(font)) {
-          URL.revokeObjectURL(font.blobUrl);
-          unmountCustomFont(document, font);
-        }
+    }
+    const publish = () => useCustomFontStore.setState({ linkedFonts: [...next.values()] });
+    publish();
+
+    void runWithConcurrency([...next.values()], 4, async (font) => {
+      if (cancelled || font.loaded) return;
+      const { id, path, name } = font;
+      try {
+        const bytes = await withTimeout(
+          appService.openFile(path, 'None').then(readAndClose),
+          15_000,
+        );
+        if (cancelled) return;
+        await new FontFace(id, bytes).load();
+        if (cancelled) return;
+        const info = parseFontInfo(bytes, name);
+        info.family = createFontFamily(info.family);
+        const blob = new Blob([bytes], { type: getMimeType(getFontFormat(path)) });
+        const blobUrl = URL.createObjectURL(blob);
+        const ready = { ...info, id, path, loaded: true, blobUrl };
+        next.set(path, ready);
+        mountCustomFont(document, ready);
+      } catch {
+        if (cancelled) return;
+        const url = next.get(path)?.blobUrl;
+        if (url) URL.revokeObjectURL(url);
+        next.set(path, { ...font, unavailable: true });
       }
-      for (const font of next) {
-        if (font.loaded && !previous.includes(font)) mountCustomFont(document, font);
-      }
-      pending.length = 0;
-      useCustomFontStore.setState({ linkedFonts: next });
-    };
-    void load();
+      publish();
+    });
     return () => {
       cancelled = true;
-      pending.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [appService, paths]);
 };

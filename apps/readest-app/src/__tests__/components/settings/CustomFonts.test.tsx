@@ -366,9 +366,10 @@ describe('CustomFonts import', () => {
     const missing = '/fonts/Moved.ttf';
     const file = new File([readFileSync('public/fonts/InterVariable.woff2')], 'Inter.woff2');
     const deleteFont = vi.fn();
+    const shared = Promise.withResolvers<File>();
     const openFile = vi.fn(async (name: string) => {
-      if (name !== path) throw new Error('missing');
-      return file;
+      if (name === path) return file;
+      return shared.promise;
     });
     env.appService = {
       isDesktopApp: true,
@@ -390,10 +391,12 @@ describe('CustomFonts import', () => {
     renderHook(useLinkedFonts);
     render(<CustomFonts bookKey='' onBack={vi.fn()} />);
     fireEvent.click(screen.getByText('Use Fonts in Place'));
-    await screen.findByText('Moved.ttf (Unavailable)');
     const store = useCustomFontStore.getState;
-    expect(store().getFontFamilies()).toEqual(['Inter Regular']);
+    await waitFor(() => expect(store().getFontFamilies()).toEqual(['Inter Regular']));
     expect(store().getLoadedFonts()[0]!.path).toBe(path);
+    shared.reject(new Error('missing'));
+    await screen.findByText('Moved.ttf (Unavailable)');
+    expect(store().linkedFonts.map((font) => font.path)).toEqual([missing, path]);
     const revoke = vi.spyOn(URL, 'revokeObjectURL');
     const url = store().getLoadedFonts()[0]!.blobUrl;
     fireEvent.click(screen.getByRole('button', { name: 'Unlink Moved.ttf' }));
