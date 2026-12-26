@@ -1,6 +1,6 @@
 import { FileSystem, BaseDir, AppPlatform, ResolvedPath, FileItem } from '@/types/system';
 import { DatabaseOpts, DatabaseService } from '@/types/database';
-import type { Book } from '@/types/book';
+import type { Book, BookContent } from '@/types/book';
 import { SchemaType } from '@/services/database/migrate';
 import { getOSPlatform, isValidURL } from '@/utils/misc';
 import { isSafariBrowser } from '@/utils/ua';
@@ -9,7 +9,7 @@ import { RemoteFile } from '@/utils/file';
 import { removeEntryWhenUnlocked } from '@/utils/opfs';
 import { detectViewTransitionGroup, detectViewTransitionsAPI } from '@/utils/viewTransition';
 import { isPWA } from './environment';
-import { openBookExport } from './bookService';
+import { bookFileStamp, openBookExport } from './bookService';
 import { BaseAppService, type SaveFileOptions } from './appService';
 import {
   DATA_SUBDIR,
@@ -466,6 +466,13 @@ export class WebAppService extends BaseAppService {
 
   async selectFiles(): Promise<string[]> {
     throw new Error('selectFiles is not supported in browser');
+  }
+
+  override async getBookFileStamp(book: Book, opening?: Promise<BookContent>) {
+    if (!opening) return super.getBookFileStamp(book);
+    // Web storage has no mtime, and asking IndexedDB for the size reads the whole book again.
+    const { file } = await opening;
+    return file instanceof RemoteFile ? null : bookFileStamp(file.size, null);
   }
 
   override async exportBook(book: Book) {

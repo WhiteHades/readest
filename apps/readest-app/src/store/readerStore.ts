@@ -2,7 +2,6 @@ import { create } from 'zustand';
 
 import {
   Book,
-  BookContent,
   BookConfig,
   PageInfo,
   BookProgress,
@@ -348,19 +347,20 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
           bookDoc = await openFeedBookDoc(fs, book.hash, feedUrl, book.title);
           file = null;
         } else {
+          const opening = appService.loadBookContent(book);
           // An EPUB keeps what its first open parsed from its package and
           // navigation, restored on later opens instead of parsed again (not an
           // Audiobookshelf ebook, format ABS: the server can replace its file).
           const loadSnapshot = async () => {
             if (book.format !== 'EPUB') return undefined;
-            fileStamp = await appService.getBookFileStamp(book);
+            fileStamp = await appService.getBookFileStamp(book, opening);
             return fileStamp ? appService.loadBookCache(book, 'epub.json', fileStamp) : null;
           };
           // resolveNativeBookFilePath only reads `book` (it feeds the Rust
           // EPUB prefetch), so it can race the content load instead of
           // queueing behind it.
           const [content, nativeFilePath, epubSnapshot] = await Promise.all([
-            appService.loadBookContent(book) as Promise<BookContent>,
+            opening,
             appService.resolveNativeBookFilePath(book).catch((err: unknown) => {
               console.warn('resolveNativeBookFilePath failed', err);
               return null;

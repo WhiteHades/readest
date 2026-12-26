@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest';
+import type { Book } from '@/types/book';
 import { zipSync } from 'fflate';
 import { cdp } from 'vitest/browser';
 import environmentConfig from '@/services/environment';
@@ -149,9 +150,23 @@ describe('WebAppService', () => {
       expect(await saved()).toEqual([]);
     });
 
-    it('reopens a comic saved under its filename without scanning the folder', async ({
-      onTestFinished,
-    }) => {
+    const openInReader = async (book: Book) => {
+      const key = `${book.hash}-1`;
+      const library = useLibraryStore.getState();
+      const reader = useReaderStore.getState();
+      const { getBookData, clearBookData } = useBookDataStore.getState();
+      library.setLibrary([book]);
+      onTestFinished(async () => {
+        reader.clearViewState(key);
+        await getBookData(key)?.bookDoc?.destroy?.();
+        clearBookData(book.hash);
+        useLibraryStore.setState(library);
+      });
+      await reader.initViewState({ getAppService: async () => service }, book.hash, key);
+      return getBookData(key)!;
+    };
+
+    it('reopens a comic saved under its filename without scanning the folder', async () => {
       // One 1×1 PNG page and no ComicInfo.xml: the loader titles it "Weird Tales.cbz".
       const png = Uint8Array.from(
         atob(
@@ -161,32 +176,16 @@ describe('WebAppService', () => {
       );
       const cbz = new File([zipSync({ '001.png': png })], 'Weird Tales.cbz');
       const book = (await service.importBook(cbz, []))!;
-      const key = `${book.hash}-1`;
-      const library = useLibraryStore.getState();
-      const reader = useReaderStore.getState();
-      const { getBookData, clearBookData } = useBookDataStore.getState();
-      // Older readers saved the comic's filename as its source title.
-      library.setLibrary([{ ...book, sourceTitle: 'Weird Tales.cbz' }]);
-      onTestFinished(async () => {
-        reader.clearViewState(key);
-        await getBookData(key)?.bookDoc?.destroy?.();
-        clearBookData(book.hash);
-        useLibraryStore.setState(library);
-      });
       const scan = vi.spyOn(service.fs, 'readDir');
-
-      await reader.initViewState({ getAppService: async () => service }, book.hash, key);
-
-      const opened = getBookData(key)!;
+      // Older readers saved the comic's filename as its source title.
+      const opened = await openInReader({ ...book, sourceTitle: 'Weird Tales.cbz' });
       expect(scan).not.toHaveBeenCalled();
       expect(opened.bookDoc?.metadata.title).toBe('Weird Tales');
       expect(opened.book?.sourceTitle).toBe('Weird Tales');
       expect(opened.book?.metaHash).toBe(book.metaHash);
     });
 
-    it('finds a renamed book in IndexedDB without reading the contents of its folder', async ({
-      onTestFinished,
-    }) => {
+    it('reads a renamed EPUB in IndexedDB once without scanning the folder', async () => {
       const source = await getBookFile('sample-alice.epub');
       const book = (await service.importBook(source, []))!;
       await service.deleteFile(getLocalBookFilename(book), 'Books');
@@ -196,9 +195,12 @@ describe('WebAppService', () => {
       onTestFinished(() => service.deleteDir(book.hash, 'Books'));
 
       const scan = vi.spyOn(IDBObjectStore.prototype, 'getAll');
-      const { file } = await service.loadBookContent(book);
-      expect(file.name).toBe('original.epub');
-      expect(await file.arrayBuffer()).toStrictEqual(content);
+      const read = vi.spyOn(IDBObjectStore.prototype, 'get');
+      const { file, fileStamp } = await openInReader(book);
+      expect(file?.name).toBe('original.epub');
+      expect(await file?.arrayBuffer()).toStrictEqual(content);
+      expect(fileStamp).toBe(`${source.size}-0`);
+      expect(read.mock.calls.filter(([key]) => key === path)).toHaveLength(1);
       expect(scan).not.toHaveBeenCalled();
     });
 

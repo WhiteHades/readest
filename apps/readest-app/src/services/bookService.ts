@@ -1464,6 +1464,9 @@ export async function saveBookNav(fs: FileSystem, book: Book, nav: BookNav): Pro
 // The app's cache folder, not the book's: backups and sync leave it out.
 const getBookCachePath = (book: Book, name: string) => `book-cache/${book.hash}/${name}`;
 
+export const bookFileStamp = (size: number, mtime: Date | null) =>
+  `${size}-${mtime?.getTime() ?? 0}`;
+
 /**
  * Tells the file the book opens from what it was before an edit: a book read in place keeps its
  * hash when its file changes. Null when there is no file to tell, or no telling it.
@@ -1473,7 +1476,7 @@ export async function getBookFileStamp(fs: FileSystem, book: Book): Promise<stri
     const source = await resolveBookContentSource(fs, book);
     if (source.kind !== 'managed' && source.kind !== 'external') return null;
     const { size, mtime } = await fs.stats(source.path, source.base);
-    return `${size}-${mtime?.getTime() ?? 0}`;
+    return bookFileStamp(size, mtime);
   } catch {
     return null;
   }
