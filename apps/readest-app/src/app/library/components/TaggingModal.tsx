@@ -121,7 +121,7 @@ const TaggingModal: React.FC<TaggingModalProps> = ({
         <div className={clsx('mt-4 grid grid-cols-1 gap-2 text-base md:grid-cols-2')}>
           <button
             onClick={handleRemoveAllTags}
-            className='flex items-center space-x-2 p-2 text-base-content disabled:text-gray-400'
+            className='flex items-center space-x-2 p-2 text-blue-500 disabled:text-gray-400'
             disabled={!hasSelectedTags}
           >
             <MdLabelOff size={iconSize} />
@@ -136,7 +136,7 @@ const TaggingModal: React.FC<TaggingModalProps> = ({
                 e.stopPropagation();
               }
             }}
-            className='flex items-center space-x-2 p-2 text-base-content disabled:text-gray-400'
+            className='flex items-center space-x-2 p-2 text-blue-500 disabled:text-gray-400'
           >
             <MdNewLabel size={iconSize} />
             <span className='truncate'>{_('Create New Tag')}</span>
@@ -171,7 +171,7 @@ const TaggingModal: React.FC<TaggingModalProps> = ({
               )}
               onClick={handleConfirmCreateTag}
             >
-              <div className='pe-1 align-bottom text-base text-base-content sm:text-sm'>
+              <div className='pe-1 align-bottom text-base text-blue-500 sm:text-sm'>
                 {_('Save')}
               </div>
             </button>
@@ -225,7 +225,7 @@ const TaggingModal: React.FC<TaggingModalProps> = ({
             onClick={handleConfirm}
             disabled={!hasChanges}
             className={clsx(
-              'flex items-center text-base-content',
+              'flex items-center text-blue-500',
               !hasChanges && 'btn-disabled opacity-50',
             )}
           >
