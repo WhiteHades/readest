@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { cdp } from 'vitest/browser';
+import { DocumentLoader } from '@/libs/document';
+import { mergeEpubs } from '@/services/mergeEpubs';
 import environmentConfig from '@/services/environment';
 import { readWebCover } from '@/services/webBookCovers';
 import { WebAppService } from '@/services/webAppService';
@@ -335,6 +337,45 @@ describe('WebAppService', () => {
         await getBookData(key)?.bookDoc?.destroy?.();
         clearBookData(book.hash);
       }
+    });
+
+    it('merges EPUBs in selection order and keeps nested chapter links working', async ({
+      onTestFinished,
+    }) => {
+      const alice = await getBookFile('sample-alice.epub');
+      const files = unzipSync(new Uint8Array(await alice.arrayBuffer()));
+      files['OPS/main?#0.xml'] = files['OPS/main0.xml']!;
+      delete files['OPS/main0.xml'];
+      const opf = strFromU8(files['OPS/fb.opf']!).replaceAll('main0.xml', 'main%3F%230.xml');
+      files['OPS/fb.opf'] = strToU8(
+        opf.replace(/<dc:title>.*?<\/dc:title>/, '<dc:title>Alice II</dc:title>'),
+      );
+      files['OPS/fb.ncx'] = strToU8(
+        strFromU8(files['OPS/fb.ncx']!).replace('main0.xml', 'main%3F%230.xml#chapter_458'),
+      );
+      const second = new File([zipSync(files)], 'second.epub');
+      const a = (await service.importBook(alice, []))!;
+      const b = (await service.importBook(second, []))!;
+      const merged = await mergeEpubs(service, [b, a]);
+      const { book } = await new DocumentLoader(merged).open();
+      onTestFinished(() => book.destroy?.());
+
+      expect(book.toc?.map((item) => item.label)).toEqual([
+        'Alice II',
+        "Alice's Adventures in Wonderland",
+      ]);
+      const chapter = (i: number) =>
+        book.toc![i]!.subitems!.find((item) => item.label.includes('Rabbit Hole'))!;
+      const [path, anchor] = book.splitTOCHref(chapter(0).href);
+      const section = book.sections.find((s) => s.id === path);
+      expect(section).toBeDefined();
+      const doc = await section!.createDocument();
+      expect(doc.getElementById(String(anchor))?.textContent).toContain('Alice was beginning');
+      const css = doc.querySelector('link[rel="stylesheet"]')!.getAttribute('href')!;
+      expect(await book.loadText!(section!.resolveHref!(css))).toBe(
+        strFromU8(files['OPS/css/main.css']!),
+      );
+      expect(await book.loadText!(chapter(1).href)).toContain('Alice was beginning');
     });
 
     it('purges the sections an open kept for the next one', async () => {

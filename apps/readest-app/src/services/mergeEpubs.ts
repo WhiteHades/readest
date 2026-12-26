@@ -23,6 +23,8 @@ const container = (
 
 type Link = { label: string; href: string; subitems?: Link[]; type?: string[] };
 
+const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+
 const epubNS = 'http://www.idpf.org/2007/ops';
 
 function navList(doc: Document, type: string) {
@@ -36,7 +38,7 @@ function navList(doc: Document, type: string) {
   return list;
 }
 
-function addNcx(list: Element, links: Link[], prefix: string) {
+function addNcx(list: Element, links: Link[], linkTo: (href: string) => string) {
   const element = (name: string) => list.ownerDocument.createElementNS(list.namespaceURI, name);
   for (const { label, href, subitems } of links) {
     const point = element('navPoint');
@@ -46,24 +48,24 @@ function addNcx(list: Element, links: Link[], prefix: string) {
     text.textContent = label;
     caption.append(text);
     const target = element('content');
-    target.setAttribute('src', prefix + href.replaceAll(' ', '%20'));
+    target.setAttribute('src', linkTo(href));
     point.append(caption, target);
-    if (subitems?.length) addNcx(point, subitems, prefix);
+    if (subitems?.length) addNcx(point, subitems, linkTo);
     list.append(point);
   }
 }
 
-function addLinks(list: Element, links: Link[], prefix: string) {
+function addLinks(list: Element, links: Link[], linkTo: (href: string) => string) {
   for (const { label, href, subitems, type } of links) {
     const li = list.ownerDocument.createElementNS(list.namespaceURI, 'li');
     const link = list.ownerDocument.createElementNS(list.namespaceURI, href ? 'a' : 'span');
-    if (href) link.setAttribute('href', prefix + href.replaceAll(' ', '%20'));
+    if (href) link.setAttribute('href', linkTo(href));
     if (type?.length) link.setAttributeNS(epubNS, 'epub:type', type.join(' '));
     link.textContent = label;
     li.append(link);
     if (subitems?.length) {
       const nested = list.ownerDocument.createElementNS(list.namespaceURI, 'ol');
-      addLinks(nested, subitems, prefix);
+      addLinks(nested, subitems, linkTo);
       li.append(nested);
     }
     list.append(li);
@@ -201,7 +203,7 @@ export async function mergeEpubs(appService: AppService, books: Book[]): Promise
           /^image\//.test(resources.cover.mediaType);
         if (isCover) hasCover = true;
         item.id = prefix + '-' + item.id;
-        item.setAttribute('href', prefix + '/' + path.split('/').map(encodeURIComponent).join('/'));
+        item.setAttribute('href', prefix + '/' + encodePath(path));
         if (item.hasAttribute('fallback'))
           item.setAttribute('fallback', prefix + '-' + item.getAttribute('fallback'));
         const properties =
@@ -224,18 +226,25 @@ export async function mergeEpubs(appService: AppService, books: Book[]): Promise
         ref.setAttribute('idref', prefix + '-' + ref.getAttribute('idref'));
         spine.append(ref);
       }
+      // Foliate resolves paths to ZIP names but keeps a filename's # escaped.
+      const linkTo = (href: string) => {
+        const hash = href.indexOf('#');
+        const path = hash < 0 ? href : href.slice(0, hash);
+        const fragment = hash < 0 ? '' : encodeURI(href.slice(hash));
+        return prefix + '/' + encodePath(book.entries.get(path)?.filename ?? path) + fragment;
+      };
       const links = [{ label: title, href: sections[0].id, subitems: book.toc }];
-      if (legacy) addNcx(nav.querySelector('navMap')!, links, prefix + '/');
-      else addLinks(navList(nav, 'toc'), links, prefix + '/');
+      if (legacy) addNcx(nav.querySelector('navMap')!, links, linkTo);
+      else addLinks(navList(nav, 'toc'), links, linkTo);
       // The collection starts at the first book's cover and start of text.
       if (!i && book.landmarks?.length) {
         const guide = source.querySelector('guide');
         if (guide && book.landmarks === resources.guide) {
           for (const [n, ref] of guide.querySelectorAll('reference').entries()) {
-            ref.setAttribute('href', prefix + '/' + book.landmarks[n].href.replaceAll(' ', '%20'));
+            ref.setAttribute('href', linkTo(book.landmarks[n].href));
           }
           opf.documentElement.append(guide);
-        } else if (!legacy) addLinks(navList(nav, 'landmarks'), book.landmarks, prefix + '/');
+        } else if (!legacy) addLinks(navList(nav, 'landmarks'), book.landmarks, linkTo);
       }
       if (legacy && book.pageList?.length) {
         const original = parser.parseFromString(
@@ -251,13 +260,11 @@ export async function mergeEpubs(appService: AppService, books: Book[]): Promise
           page.removeAttribute('id');
           page.removeAttribute('playOrder');
           page.setAttribute('value', String(pages.childElementCount + 1));
-          page
-            .querySelector('content')!
-            .setAttribute('src', prefix + '/' + book.pageList[n]!.href.replaceAll(' ', '%20'));
+          page.querySelector('content')!.setAttribute('src', linkTo(book.pageList[n]!.href));
           pages.append(page);
         }
       } else if (book.pageList?.length) {
-        addLinks(navList(nav, 'page-list'), book.pageList, prefix + '/');
+        addLinks(navList(nav, 'page-list'), book.pageList, linkTo);
       }
     } finally {
       epub?.destroy();
