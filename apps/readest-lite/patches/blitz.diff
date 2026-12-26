@@ -3208,7 +3208,22 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
      }
  
      fn compute_inline_layout_inner(
-@@ -603,7 +603,8 @@
+@@ -358,6 +358,14 @@
+             .take_inline_layout()
+             .unwrap();
+ 
++        // Measuring breaks the lines at another width. Where the final layout is cached, no later
++        // run breaks them as they were: they are put back.
++        let laid_out = (inputs.run_mode == RunMode::ComputeSize
++            && self.nodes[node_id]
++                .try_layout_data_mut()
++                .is_some_and(|data| data.cache.has_final_layout()))
++        .then(|| inline_layout.clone());
++
+         let style = self.nodes[node_id].layout_style();
+ 
+         // Note: both horizontal and vertical percentage padding/borders are resolved against the container's inline size (i.e. width).
+@@ -603,7 +611,8 @@
              indent_options,
          );
  
@@ -3218,7 +3233,16 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
          let width = known_dimensions
              .width
              .map(|w| (w * scale) - pbw)
-@@ -1030,6 +1031,23 @@
+@@ -749,7 +758,7 @@
+                 .data
+                 .downcast_element_mut()
+                 .unwrap()
+-                .inline_layout_data = Some(inline_layout);
++                .inline_layout_data = Some(laid_out.unwrap_or(inline_layout));
+ 
+             let measured_size = inputs.known_dimensions.unwrap_or(taffy::Size {
+                 width: width / scale,
+@@ -1030,6 +1039,23 @@
              }
          }
  
@@ -3242,7 +3266,7 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
          #[cfg(feature = "floats")]
          {
              if is_bfc_root {
-@@ -1086,18 +1104,18 @@
+@@ -1086,18 +1112,18 @@
          // Store sizes and positions of inline boxes. Walking a line's items builds every
          // glyph run on it, so lines are only walked when there are boxes to find.
          let mut ibox_order: u32 = 0;
@@ -3266,7 +3290,7 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
                      let node = &self.nodes[NodeId::from_u64(ibox.id)];
                      let style = self.child_layout_style(node);
                      let padding = style
-@@ -1161,7 +1179,9 @@
+@@ -1161,7 +1187,9 @@
                          //   within the line (`ibox.y` is the baseline as out-of-flow boxes are
                          //   zero-sized) and spans the line box in the block axis.
                          // - A block-level box's rectangle spans the containing block's content
@@ -3277,7 +3301,7 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
                          let line_metrics = line.metrics();
                          let line_top = (line_metrics.block_min_coord / scale) + line_box_top;
                          let line_bottom = (line_metrics.block_max_coord / scale) + line_box_top;
-@@ -1175,15 +1195,13 @@
+@@ -1175,15 +1203,13 @@
                                  },
                              )
                          } else {
@@ -3295,7 +3319,7 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
                              )
                          };
  
-@@ -1221,6 +1239,7 @@
+@@ -1221,6 +1247,7 @@
                          // Re-measure the box to get its border-box size (this hits the layout
                          // cache). The size cannot be recovered from `ibox` dimensions as the
                          // space reserved in the line is clamped to be non-negative.
@@ -3303,7 +3327,7 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
                          let mut output =
                              self.compute_child_layout(taffy::NodeId::from(ibox.id), box_inputs);
                          let size = output.size;
-@@ -1283,8 +1302,82 @@
+@@ -1283,8 +1310,82 @@
              .flatten()
              .map(line_baseline);
  
@@ -3387,7 +3411,16 @@ diff -ruN blitz/packages/blitz-dom/src/layout/inline/layout.rs blitz/packages/bl
          }
  
          // Put layout back
-@@ -1325,6 +1418,9 @@
+@@ -1292,7 +1393,7 @@
+             .data
+             .downcast_element_mut()
+             .unwrap()
+-            .inline_layout_data = Some(inline_layout);
++            .inline_layout_data = Some(laid_out.unwrap_or(inline_layout));
+ 
+         let oof_position_inset = taffy::Rect {
+             left: border.left,
+@@ -1325,6 +1426,9 @@
                      rect.left = if is_rtl { rect.left } else { 0.0 };
                      rect.top = 0.0;
                  }
@@ -7738,7 +7771,12 @@ diff -ruN blitz/packages/blitz-paint/src/render/clip_path.rs blitz/packages/blit
 diff -ruN blitz/packages/blitz-paint/src/render/form_controls.rs blitz/packages/blitz-paint/src/render/form_controls.rs
 --- blitz/packages/blitz-paint/src/render/form_controls.rs
 +++ blitz/packages/blitz-paint/src/render/form_controls.rs
-@@ -9,7 +9,7 @@
+@@ -5,11 +5,12 @@
+ use blitz_dom::local_name;
+ use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, RoundedRect, Stroke, Vec2};
+ use peniko::Fill;
++use style::computed_values::direction::T as Direction;
+ use style::dom::TElement as _;
  
  impl ElementCx<'_, '_> {
      pub(super) fn draw_input(&self, scene: &mut impl PaintScene) {
@@ -7747,6 +7785,41 @@ diff -ruN blitz/packages/blitz-paint/src/render/form_controls.rs blitz/packages/
              return;
          }
          let Some(checked) = self.element.checkbox_input_checked() else {
+@@ -44,6 +45,34 @@
+             _ => {}
+         }
+     }
++
++    /// The filled part of a `<progress>`, which browsers style as `::-webkit-progress-value`:
++    /// `value` of `max` of its width, with its corners, in its text colour as in daisyUI. Without
++    /// a `value` there is only the track.
++    pub(super) fn draw_progress(&self, scene: &mut impl PaintScene) {
++        if self.node.local_name() != "progress" {
++            return;
++        }
++        let number = |name| {
++            let number = self.node.attr(name)?.trim().parse::<f64>().ok()?;
++            number.is_finite().then_some(number)
++        };
++        let Some(value) = number(local_name!("value")) else {
++            return;
++        };
++        let max = number(local_name!("max")).filter(|max| *max > 0.0);
++        let filled = (value / max.unwrap_or(1.0)).clamp(0.0, 1.0);
++
++        let mut bar = self.frame.content_box;
++        if self.style.get_inherited_box().direction == Direction::Rtl {
++            bar.x0 = bar.x1 - bar.width() * filled;
++        } else {
++            bar.x1 = bar.x0 + bar.width() * filled;
++        }
++        let bar = bar.to_rounded_rect(self.frame.border_radii.top_left.x);
++        let color = self.style.clone_color().as_srgb_color();
++        scene.fill(Fill::NonZero, self.transform, color, None, &bar);
++    }
+ }
+ 
+ fn draw_checkbox(
 diff -ruN blitz/packages/blitz-paint/src/render/mask.rs blitz/packages/blitz-paint/src/render/mask.rs
 --- blitz/packages/blitz-paint/src/render/mask.rs
 +++ blitz/packages/blitz-paint/src/render/mask.rs
@@ -8179,13 +8252,14 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
                          }
                          cx.stroke_devtools(scene);
  
-@@ -683,12 +739,12 @@
+@@ -683,12 +739,13 @@
                                  cx.draw_svg(scene);
                                  #[cfg(feature = "custom-widget")]
                                  cx.draw_custom_widget(scene);
 -                                cx.draw_sub_document(scene);
 +                                cx.draw_sub_document(scene, child_clip_rect);
                                  cx.draw_input(scene);
++                                cx.draw_progress(scene);
                                  cx.draw_text_input_text(scene, content_position);
                                  cx.draw_inline_layout(scene, content_position);
                                  cx.draw_marker(scene, content_position);
@@ -8194,7 +8268,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
                              },
                          );
  
-@@ -699,6 +755,12 @@
+@@ -699,6 +756,12 @@
                              cx.transform = unscrolled_transform;
                              cx.draw_scrollbars(scene);
                          }
@@ -8207,7 +8281,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
                      },
                  );
  
-@@ -708,6 +770,10 @@
+@@ -708,6 +771,10 @@
              },
          );
  
@@ -8218,7 +8292,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
          self.layer_manager
              .maybe_pop_layer(scene, blend_layer_pushed);
          self.layer_manager
-@@ -794,8 +860,13 @@
+@@ -794,8 +861,13 @@
  
  /// The transform from an SVG's rendered tree to a viewport of the given size.
  #[cfg(feature = "svg")]
@@ -8234,7 +8308,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
      Affine::new([t.sx, t.ky, t.kx, t.sy, t.tx, t.ty].map(f64::from))
  }
  
-@@ -804,10 +875,10 @@
+@@ -804,10 +876,10 @@
      peniko::ImageBrush {
          image: ImageData {
              data: image.data.clone(),
@@ -8247,7 +8321,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
          },
          sampler: ImageSampler {
              x_extend: peniko::Extend::Repeat,
-@@ -836,6 +907,82 @@
+@@ -836,6 +908,82 @@
      custom_widget_scene: Option<&'a Scene>,
  }
  
@@ -8330,7 +8404,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
  /// Converts parley BoundingBox into peniko Rect
  fn convert_rect(rect: &parley::BoundingBox) -> kurbo::Rect {
      peniko::kurbo::Rect::new(rect.x0, rect.y0, rect.x1, rect.y1)
-@@ -995,16 +1142,34 @@
+@@ -995,16 +1143,34 @@
                  self.node.id,
              );
  
@@ -8369,7 +8443,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
  
              // Render text
              let mut draw_text_context = self.context.draw_text_context.borrow_mut();
-@@ -1020,6 +1185,28 @@
+@@ -1020,6 +1186,28 @@
                  self.node.id,
                  &mut draw_text_context,
              );
@@ -8398,7 +8472,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
          }
      }
  
-@@ -1076,6 +1263,48 @@
+@@ -1076,6 +1264,48 @@
                  };
              }
  
@@ -8447,7 +8521,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
              // Render text
              let mut draw_text_context = self.context.draw_text_context.borrow_mut();
              crate::text::stroke_text(
-@@ -1152,6 +1381,70 @@
+@@ -1152,6 +1382,70 @@
          }
      }
  
@@ -8518,7 +8592,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
      fn draw_children(
          &self,
          scene: &mut impl PaintScene,
-@@ -1183,7 +1476,9 @@
+@@ -1183,7 +1477,9 @@
                  // the viewport and do not scroll with it, so cancel out the viewport
                  // scroll (applied in `paint_scene`). A fixed box contained by a
                  // transformed ancestor scrolls with it like any out-of-flow box.
@@ -8529,7 +8603,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
                  let child_transform = if child.taffy_position() == taffy::Position::Fixed
                      && Some(self.node.id) == self.context.root_element_id
                  {
-@@ -1193,6 +1488,15 @@
+@@ -1193,6 +1489,15 @@
                          y: scroll.y * self.scale,
                      })
                  } else if let Some(offset) = child.lifted_paint_offset(self.node.id) {
@@ -8545,7 +8619,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
                      parent_style_transform.pre_translate(kurbo::Vec2 {
                          x: offset.x as f64 * self.scale,
                          y: offset.y as f64 * self.scale,
-@@ -1200,7 +1504,37 @@
+@@ -1200,7 +1505,37 @@
                  } else {
                      parent_style_transform
                  };
@@ -8584,7 +8658,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
              }
          }
  
-@@ -1269,7 +1603,7 @@
+@@ -1269,7 +1604,7 @@
          let x = x + x_offset.px() as f64;
          let y = y + y_offset.px() as f64;
  
@@ -8593,7 +8667,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
          let transform = (self.transform * viewport).then_translate(Vec2 { x, y });
  
          self.with_replaced_content_clip(
-@@ -1377,19 +1711,28 @@
+@@ -1377,19 +1712,28 @@
          }
      }
  
@@ -8631,7 +8705,7 @@ diff -ruN blitz/packages/blitz-paint/src/render.rs blitz/packages/blitz-paint/sr
                  &sub_doc,
                  scale,
                  width,
-@@ -1398,6 +1741,15 @@
+@@ -1398,6 +1742,15 @@
                  initial_y,
                  self.custom_widget_scenes,
              );
