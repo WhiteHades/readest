@@ -608,18 +608,21 @@ export const withTimeRemainingLast =
     return compare(a, b);
   };
 
-// localeCompare with an options object builds a new collator on every call, which
-// is ~20x slower in V8, so title sorts reuse one numeric collator per locale.
-const numericCollators = new Map<string, Intl.Collator>();
-const compareTitles = (a: string, b: string, uiLanguage: string): number => {
-  const locale = uiLanguage || navigator.language;
-  let collator = numericCollators.get(locale);
-  if (!collator) {
-    collator = new Intl.Collator(locale, { numeric: true });
-    numericCollators.set(locale, collator);
-  }
-  return collator.compare(a, b);
+// Avoid building a collator for each comparison. Only titles request numeric order.
+const makeComparator = (options?: Intl.CollatorOptions) => {
+  const collators = new Map<string, Intl.Collator>();
+  return (a: string, b: string, uiLanguage: string): number => {
+    const locale = uiLanguage || navigator.language;
+    let collator = collators.get(locale);
+    if (!collator) {
+      collator = new Intl.Collator(locale, options);
+      collators.set(locale, collator);
+    }
+    return collator.compare(a, b);
+  };
 };
+const compareTitles = makeComparator({ numeric: true });
+const compareAuthors = makeComparator();
 
 const stripLeadingArticle = (title: string): string =>
   title.replace(/^\s*(?:a|an|the)\s+(?=\S)/i, '');
@@ -643,10 +646,7 @@ const compareBookByKey = (
       return compareTitles(aTitle, bTitle, uiLanguage);
     }
     case LibrarySortByType.Author:
-      return getAuthorSortValue(a).localeCompare(
-        getAuthorSortValue(b),
-        uiLanguage || navigator.language,
-      );
+      return compareAuthors(getAuthorSortValue(a), getAuthorSortValue(b), uiLanguage);
     case LibrarySortByType.Updated:
       return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
     case LibrarySortByType.Created:
@@ -871,8 +871,10 @@ const authorSortValues = new WeakMap<Book, { inputs: unknown[]; value: string }>
 const getAuthorSortValue = (book: Book): string => {
   const { author, metadata, primaryLanguage, format } = book;
   // The UI language picks a creator's name when it has one per script.
-  const uiLang = typeof metadata?.author === 'object' ? getUserLang() : '';
-  const inputs = [author, metadata?.author, primaryLanguage, format, uiLang];
+  const creator = metadata?.author;
+  const uiLang =
+    typeof creator === 'object' && typeof creator?.name !== 'string' ? getUserLang() : '';
+  const inputs = [author, creator, primaryLanguage, format, uiLang];
   const cached = authorSortValues.get(book);
   if (cached?.inputs.every((input, i) => input === inputs[i])) return cached.value;
   const first = getBookAuthors(book)[0] ?? '';
