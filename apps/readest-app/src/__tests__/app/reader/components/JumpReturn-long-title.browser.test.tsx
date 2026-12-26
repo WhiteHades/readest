@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import JumpReturn from '@/app/reader/components/JumpReturn';
 import '@/styles/globals.css';
 
@@ -52,7 +53,7 @@ describe('JumpReturn with a long chapter title', () => {
     expect(back.left).toBeGreaterThanOrEqual(reader.left);
     expect(back.right).toBeLessThanOrEqual(reader.right);
     // The title is cut, not wrapped: the pill stays one row tall.
-    expect(back.height).toBe(close.height);
+    expect(back.height).toBe(48);
   });
 
   // An Arabic UI over an English book, and the reverse.
@@ -88,11 +89,11 @@ describe('JumpReturn with a long chapter title', () => {
   // Go Forward in Tamil, with several books open side by side.
   it.each(['ltr', 'rtl'] as const)('keeps a long label off Close in a narrow cell (%s)', (dir) => {
     h.labels = { 'Go Back': 'முன்னோக்கி செல்லவும்' };
-    const { back, close } = renderAt(dir, LONG, 200);
+    const { back } = renderAt(dir, LONG, 200);
     const label = screen.getByText(/^முன்னோக்கி/).getBoundingClientRect();
     expect(label.left).toBeGreaterThanOrEqual(back.left);
     expect(label.right).toBeLessThanOrEqual(back.right);
-    expect(back.height).toBe(close.height);
+    expect(back.height).toBe(48);
   });
 
   it('shows a short title in full', () => {
@@ -101,5 +102,47 @@ describe('JumpReturn with a long chapter title', () => {
     for (const part of button.children) {
       expect(part.scrollWidth).toBeLessThanOrEqual(part.clientWidth);
     }
+  });
+});
+
+describe('JumpReturn under the pointer', () => {
+  const hover = async (name: RegExp) => {
+    renderAt('ltr', 'Chapter 1');
+    const button = screen.getByRole('button', { name });
+    await userEvent.hover(button);
+    for (const animation of button.getAnimations()) animation.finish();
+    return button;
+  };
+
+  // A fill behind the label alone covers only part of the bar.
+  it('paints no box behind the label', async () => {
+    const { backgroundColor, boxShadow } = getComputedStyle(await hover(/^Go Back/));
+    expect({ backgroundColor, boxShadow }).toEqual({
+      backgroundColor: 'rgba(0, 0, 0, 0)',
+      boxShadow: 'none',
+    });
+  });
+
+  it('lights Close as a circle inside the bar', async () => {
+    const close = await hover(/^Close$/);
+    const circle = close.getBoundingClientRect();
+    const bar = close.parentElement!.getBoundingClientRect();
+    expect(getComputedStyle(close).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(circle.width).toBe(circle.height);
+    expect(parseFloat(getComputedStyle(close).borderRadius)).toBeGreaterThanOrEqual(
+      circle.width / 2,
+    );
+    expect(circle.top).toBeGreaterThan(bar.top);
+    expect(circle.right).toBeLessThan(bar.right);
+  });
+
+  it('rings the focused label in the text color', async () => {
+    renderAt('ltr', 'Chapter 1');
+    await userEvent.tab();
+    const back = screen.getByRole('button', { name: /^Go Back/ });
+    expect(document.activeElement).toBe(back);
+    const { outlineColor, outlineStyle, color } = getComputedStyle(back);
+    expect(outlineStyle).toBe('solid');
+    expect(outlineColor).toBe(color);
   });
 });
